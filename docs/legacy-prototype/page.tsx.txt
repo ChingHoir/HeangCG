@@ -1,0 +1,54 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+
+type Lesson = { id: string; title: string; subject: string; questions: number; color: string };
+type Question = { id: number; prompt: string; options: string[]; answer: number; explanation: string };
+type Attempt = { lessonId: string; total: number; current: number; answers: Record<number, number>; submitted: boolean };
+
+const lessons: Lesson[] = [
+  { id: "biology", title: "Cell Biology", subject: "Science · Lesson 1", questions: 124, color: "bg-emerald-500" },
+  { id: "math", title: "Algebra Foundations", subject: "Mathematics · Lesson 3", questions: 108, color: "bg-violet-500" },
+  { id: "history", title: "Modern World History", subject: "Social Studies · Lesson 2", questions: 87, color: "bg-orange-500" },
+];
+
+const starters: Omit<Question, "id">[] = [
+  { prompt: "Which structure controls the activities of a cell?", options: ["Cell wall", "Nucleus", "Vacuole", "Cytoplasm"], answer: 1, explanation: "The nucleus contains genetic material and directs the cell's activities." },
+  { prompt: "What is the main function of mitochondria?", options: ["Store water", "Make proteins", "Release energy", "Control movement"], answer: 2, explanation: "Mitochondria release usable energy from food through cellular respiration." },
+  { prompt: "Which part of a plant cell carries out photosynthesis?", options: ["Chloroplast", "Ribosome", "Cell membrane", "Nucleus"], answer: 0, explanation: "Chloroplasts contain chlorophyll and use light energy for photosynthesis." },
+  { prompt: "What does the cell membrane do?", options: ["Makes energy", "Controls what enters and leaves", "Stores DNA", "Builds proteins"], answer: 1, explanation: "The selectively permeable membrane regulates movement into and out of a cell." },
+  { prompt: "Which is found in plant cells but not animal cells?", options: ["Nucleus", "Mitochondrion", "Cell wall", "Cell membrane"], answer: 2, explanation: "Plant cells have a rigid cellulose cell wall; animal cells do not." },
+];
+
+function questionsFor(lessonId: string, total: number): Question[] {
+  const label = lessonId === "biology" ? "Cell Biology" : lessonId === "math" ? "Algebra Foundations" : "Modern World History";
+  return Array.from({ length: total }, (_, index) => ({ ...starters[index % starters.length], id: index + 1, prompt: `${starters[index % starters.length].prompt} (${label} review ${index + 1})` }));
+}
+
+export default function Home() {
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [selectedLesson, setSelectedLesson] = useState(lessons[0].id);
+  const [length, setLength] = useState(50);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const restore = window.setTimeout(() => {
+      const saved = localStorage.getItem("quiz-review-attempt");
+      if (saved) setAttempt(JSON.parse(saved));
+      setReady(true);
+    }, 0);
+    return () => window.clearTimeout(restore);
+  }, []);
+  useEffect(() => { if (ready && attempt) localStorage.setItem("quiz-review-attempt", JSON.stringify(attempt)); }, [attempt, ready]);
+  const questions = useMemo(() => attempt ? questionsFor(attempt.lessonId, attempt.total) : [], [attempt]);
+  const lesson = lessons.find((item) => item.id === attempt?.lessonId);
+  const answered = attempt ? Object.keys(attempt.answers).length : 0;
+  const score = attempt ? questions.filter((q) => attempt.answers[q.id] === q.answer).length : 0;
+  const startQuiz = () => setAttempt({ lessonId: selectedLesson, total: length, current: 0, answers: {}, submitted: false });
+  const answer = (choice: number) => attempt && !attempt.submitted && setAttempt({ ...attempt, answers: { ...attempt.answers, [questions[attempt.current].id]: choice } });
+  const end = () => { localStorage.removeItem("quiz-review-attempt"); setAttempt(null); };
+  if (!ready) return null;
+  if (!attempt) return <main className="min-h-screen bg-slate-50 text-slate-900"><section className="mx-auto max-w-6xl px-6 py-12 sm:py-20"><div className="mb-14 flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900 text-lg font-bold text-white">Q</div><span className="text-lg font-bold">Quiz Review</span><span className="ml-auto rounded-full bg-emerald-100 px-3 py-1 text-sm font-medium text-emerald-700">Progress saves automatically</span></div><p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-violet-600">Study smarter</p><h1 className="max-w-3xl text-4xl font-black tracking-tight sm:text-6xl">Choose a lesson. Build your review.</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">Practice at your pace, stop whenever you need, and return exactly where you left off.</p><div className="mt-12 grid gap-4 md:grid-cols-3">{lessons.map((item) => <button key={item.id} onClick={() => setSelectedLesson(item.id)} className={`rounded-2xl border-2 p-6 text-left transition ${selectedLesson === item.id ? "border-slate-900 bg-white shadow-lg" : "border-transparent bg-white hover:border-slate-200"}`}><span className={`mb-7 block h-3 w-12 rounded-full ${item.color}`} /><p className="text-sm font-medium text-slate-500">{item.subject}</p><h2 className="mt-1 text-xl font-bold">{item.title}</h2><p className="mt-5 text-sm text-slate-500">{item.questions} available questions</p></button>)}</div><div className="mt-8 rounded-2xl bg-slate-900 p-7 text-white sm:flex sm:items-center sm:justify-between"><div><p className="text-sm font-medium text-slate-300">Quiz length</p><div className="mt-3 flex gap-3">{[50, 100].map((value) => <button key={value} onClick={() => setLength(value)} className={`rounded-lg px-5 py-2 font-bold ${length === value ? "bg-white text-slate-900" : "bg-slate-700 hover:bg-slate-600"}`}>{value} questions</button>)}</div></div><button onClick={startQuiz} className="mt-6 rounded-xl bg-violet-400 px-7 py-3 font-bold text-slate-950 hover:bg-violet-300 sm:mt-0">Start quiz →</button></div></section></main>;
+  if (attempt.submitted) return <main className="min-h-screen bg-slate-50 px-6 py-12 text-slate-900"><section className="mx-auto max-w-3xl"><button onClick={end} className="text-sm font-semibold text-violet-700">← Back to lessons</button><div className="mt-7 rounded-3xl bg-white p-8 shadow-sm sm:p-12"><p className="text-sm font-bold uppercase tracking-widest text-violet-600">Quiz complete</p><h1 className="mt-3 text-4xl font-black">You scored {score} / {attempt.total}</h1><p className="mt-3 text-slate-600">{Math.round((score / attempt.total) * 100)}% correct · {lesson?.title}</p><div className="mt-9 space-y-4">{questions.map((q) => <div key={q.id} className={`rounded-xl border p-5 ${attempt.answers[q.id] === q.answer ? "border-emerald-200 bg-emerald-50" : "border-rose-200 bg-rose-50"}`}><p className="font-semibold">{q.id}. {q.prompt}</p><p className="mt-2 text-sm">Your answer: <b>{q.options[attempt.answers[q.id]] ?? "Not answered"}</b> · Correct: <b>{q.options[q.answer]}</b></p><p className="mt-2 text-sm text-slate-600">{q.explanation}</p></div>)}</div></div></section></main>;
+  const q = questions[attempt.current];
+  return <main className="min-h-screen bg-slate-50 px-6 py-8 text-slate-900"><section className="mx-auto max-w-3xl"><div className="flex items-center justify-between"><div><p className="text-sm font-medium text-slate-500">{lesson?.title}</p><p className="font-bold">Question {attempt.current + 1} of {attempt.total}</p></div><span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-700">{answered} saved</span></div><div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-violet-500 transition-all" style={{ width: `${((attempt.current + 1) / attempt.total) * 100}%` }} /></div><article className="mt-8 rounded-3xl bg-white p-7 shadow-sm sm:p-10"><p className="text-sm font-bold text-violet-600">QUESTION {q.id}</p><h1 className="mt-3 text-2xl font-bold leading-snug sm:text-3xl">{q.prompt}</h1><div className="mt-8 grid gap-3">{q.options.map((option, index) => <button key={option} onClick={() => answer(index)} className={`rounded-xl border-2 p-5 text-left font-medium transition ${attempt.answers[q.id] === index ? "border-violet-600 bg-violet-50" : "border-slate-200 hover:border-violet-300"}`}><span className="mr-3 inline-grid h-7 w-7 place-items-center rounded-full bg-slate-100 text-sm">{String.fromCharCode(65 + index)}</span>{option}</button>)}</div></article><div className="mt-7 flex justify-between"><button disabled={attempt.current === 0} onClick={() => setAttempt({ ...attempt, current: attempt.current - 1 })} className="rounded-xl px-5 py-3 font-bold disabled:text-slate-300">← Previous</button>{attempt.current + 1 === attempt.total ? <button onClick={() => setAttempt({ ...attempt, submitted: true })} className="rounded-xl bg-emerald-500 px-6 py-3 font-bold text-white">Submit quiz</button> : <button onClick={() => setAttempt({ ...attempt, current: attempt.current + 1 })} className="rounded-xl bg-slate-900 px-6 py-3 font-bold text-white">Save & next →</button>}</div></section></main>;
+}
