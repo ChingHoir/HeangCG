@@ -11,6 +11,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <Link href="/admin/import" className="font-semibold text-brand hover:underline">
           Import from PDF
         </Link>
+        <Link href="/admin/students" className="font-semibold text-brand hover:underline">
+          Students
+        </Link>
       </nav>
       {children}
     </div>
